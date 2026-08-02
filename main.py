@@ -1,19 +1,32 @@
-# Import
-from flask import Flask, render_template,request, redirect
+import os
+from flask import Flask, render_template, request, redirect
 # Importing the database library
 from flask_sqlalchemy import SQLAlchemy
 
 
-app = Flask(__name__)
-# Connecting SQLite
-app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///diary.db'
+app = Flask(__name__, instance_relative_config=True)
+# Connecting SQLite to the instance folder
+app.config['SQLALCHEMY_DATABASE_URI'] = f"sqlite:///{os.path.join(app.instance_path, 'diary.db')}"
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 # Creating a DB
-db = SQLAlchemy(app )
+db = SQLAlchemy(app)
 
 #Assignment #1. Create a DB table
 
+class Card(db.Model):
+    # Creación de campos
+    # id
+    id = db.Column(db.Integer, primary_key=True)
+    # User
+    user = db.Column(db.String(100), nullable=False)
+    # Password
+    password = db.Column(db.String(100), nullable=False)
+    # Nickname
+    nickname = db.Column(db.String(100), nullable=False)
 
+    # Salida del objeto y su id
+    def __repr__(self):
+        return f'<Card {self.id}>'
 
 
 
@@ -30,16 +43,15 @@ def index():
     # Assignment #2. Display the objects from the DB in index.html
     
 
-    return render_template('index.html',
-                           #cards = cards
+    cards = Card.query.order_by(Card.id).all()
 
-                           )
+    return render_template('index.html', cards=cards)
 
 # Running the page with the card
 @app.route('/card/<int:id>')
 def card(id):
     # Assignment #2. Display the right card by its id
-    
+    card = Card.query.get(id)
 
     return render_template('card.html', card=card)
 
@@ -52,12 +64,15 @@ def create():
 @app.route('/form_create', methods=['GET','POST'])
 def form_create():
     if request.method == 'POST':
-        title =  request.form['title']
-        subtitle =  request.form['subtitle']
-        text =  request.form['text']
+        user=  request.form['user']
+        password =  request.form['password']
+        nickname =  request.form['nickname']
 
         # Assignment #2. Create a way to store data in the DB
-        
+        card = Card(user=user, password=password, nickname=nickname)
+
+        db.session.add(card)
+        db.session.commit()
 
 
 
@@ -67,5 +82,13 @@ def form_create():
         return render_template('create_card.html')
 
 
+def init_db():
+    os.makedirs(app.instance_path, exist_ok=True)
+    with app.app_context():
+        db.drop_all()
+        db.create_all()
+
+
 if __name__ == "__main__":
+    init_db()
     app.run(debug=True)
